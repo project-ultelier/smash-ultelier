@@ -118,19 +118,27 @@ let _ = ultelier::sync_guest::events::clear_typed_render_opts_changed();
 
 Default game resolution configuration:
 
-- `set_default_game_resolution_level(level)` sets the baseline internal render level.
-- `default_game_resolution_level()` reads the configured baseline as `Option<ResolutionLevel>`.
+- `set_default_resolution_level(level)` sets the baseline internal render level.
+- `default_resolution_level()` reads the configured baseline as `Option<ResolutionLevel>`.
 - `default_game_resolution()` reads the concrete `Resolution { width, height }` for the baseline.
 
 Dynamic resolution control:
 
-- `set_dynamic_resolution_enabled(enabled)` turns dynamic resolution on/off in the runtime.
+- `set_dynamic_resolution_level(Some(level))` enables dynamic resolution and sets the level that is
+  applied while at least one report is outstanding. `set_dynamic_resolution_level(None)` disables
+  dynamic resolution and drops all outstanding reports.
+- `dynamic_resolution_level()` reads the configured dynamic level as `Option<ResolutionLevel>`
+  (`None` when disabled).
 - `dynamic_resolution_enabled()` reads whether dynamic resolution is currently enabled.
-- `current_game_resolution()` reads the currently applied resolutions. If dynamic resolution is off, this returns the default resolution. Otherwise returns the currently applied dynamic resolution.
+- `push_dynamic_res_report()` registers a report; the dynamic level is applied while the report
+  count is above zero. Returns `Some(false)` if dynamic resolution is disabled.
+- `pop_dynamic_res_report()` releases one report. Every push must be balanced by a pop. Returns
+  `Some(false)` if dynamic resolution is disabled or there was nothing to release.
+- `clear_all_dynamic_res_report()` drops all outstanding reports without disabling dynamic
+  resolution.
+- `current_game_resolution()` reads the currently applied resolution: the dynamic level when
+  enabled and at least one report is outstanding, otherwise the default level.
 - `apparent_game_resolution()` reads the actual/effective resolution of the last presented frame.
-- `push_dynamic_res_report(level)` requests a temporary dynamic-res level.
-- `pop_dynamic_res_report(level)` removes one matching dynamic-res request.
-- `clear_all_dynamic_res_report()` clears all pushed dynamic-res requests.
 
 Example:
 
@@ -138,20 +146,25 @@ Example:
 use ultelier::sync_guest::{self as sync, ResolutionLevel};
 
 pub fn on_game_start() {
-    let _ = sync::set_dynamic_resolution_enabled(true);
-    let _ = sync::set_default_game_resolution_level(ResolutionLevel::Res1280x720);
+    let _ = sync::set_default_resolution_level(ResolutionLevel::Res1920x1080);
+    let _ = sync::set_dynamic_resolution_level(Some(ResolutionLevel::Res1280x720));
 }
 
 pub fn on_game_frame() {
     if intensive_effect_started() {
-        let _ = sync::push_dynamic_res_report(ResolutionLevel::Res1280x720);
+        let _ = sync::push_dynamic_res_report();
     } else if intensive_effect_ended() {
-        let _ = sync::pop_dynamic_res_report(ResolutionLevel::Res1280x720);
+        let _ = sync::pop_dynamic_res_report();
     }
 }
 
+pub fn on_match_end() {
+    // Drop any reports that were never popped, but keep dynamic resolution configured.
+    let _ = sync::clear_all_dynamic_res_report();
+}
+
 pub fn on_game_end() {
-    let _ = sync::set_dynamic_resolution_enabled(false);
-    let _ = sync:clear_all_dynamic_res_report();
+    // Disabling also drops any outstanding reports.
+    let _ = sync::set_dynamic_resolution_level(None);
 }
 ```

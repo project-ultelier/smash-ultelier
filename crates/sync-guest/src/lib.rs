@@ -6,7 +6,7 @@ pub mod events;
 pub mod profile;
 pub mod runtime;
 
-pub const SSBUSYNC_API_VERSION: u32 = 2;
+pub const SSBUSYNC_API_VERSION: u32 = 3;
 
 pub const SSBUSYNC_INITIALIZED_SYMBOL: &[u8] = b"ssbusync_initialized\0";
 pub const SSBUSYNC_API_VERSION_SYMBOL: &[u8] = b"ssbusync_api_version\0";
@@ -32,14 +32,16 @@ pub const SSBUSYNC_GET_BUFFER_MODE_SYMBOL: &[u8] = b"ssbusync_get_buffer_mode\0"
 pub const SSBUSYNC_SET_INDEX_MODE_SYMBOL: &[u8] = b"ssbusync_set_index_mode\0";
 pub const SSBUSYNC_GET_INDEX_MODE_SYMBOL: &[u8] = b"ssbusync_get_index_mode\0";
 pub const SSBUSYNC_INSTALL_SYMBOL: &[u8] = b"ssbusync_install\0";
-pub const SSBUSYNC_SET_DYNAMIC_RESOLUTION_ENABLED_SYMBOL: &[u8] =
-    b"ssbusync_set_dynamic_resolution_enabled\0";
+pub const SSBUSYNC_SET_DYNAMIC_RESOLUTION_LEVEL_SYMBOL: &[u8] =
+    b"ssbusync_set_dynamic_resolution_level\0";
+pub const SSBUSYNC_GET_DYNAMIC_RESOLUTION_LEVEL_SYMBOL: &[u8] =
+    b"ssbusync_get_dynamic_resolution_level\0";
 pub const SSBUSYNC_GET_DYNAMIC_RESOLUTION_ENABLED_SYMBOL: &[u8] =
     b"ssbusync_get_dynamic_resolution_enabled\0";
-pub const SSBUSYNC_SET_DEFAULT_GAME_RESOLUTION_LEVEL_SYMBOL: &[u8] =
-    b"ssbusync_set_default_game_resolution_level\0";
-pub const SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_LEVEL_SYMBOL: &[u8] =
-    b"ssbusync_get_default_game_resolution_level\0";
+pub const SSBUSYNC_SET_DEFAULT_RESOLUTION_LEVEL_SYMBOL: &[u8] =
+    b"ssbusync_set_default_resolution_level\0";
+pub const SSBUSYNC_GET_DEFAULT_RESOLUTION_LEVEL_SYMBOL: &[u8] =
+    b"ssbusync_get_default_resolution_level\0";
 pub const SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_SYMBOL: &[u8] =
     b"ssbusync_get_default_game_resolution\0";
 pub const SSBUSYNC_GET_CURRENT_GAME_RESOLUTION_SYMBOL: &[u8] =
@@ -50,12 +52,11 @@ pub const SSBUSYNC_PUSH_DYNAMIC_RES_REPORT_SYMBOL: &[u8] = b"ssbusync_push_dynam
 pub const SSBUSYNC_POP_DYNAMIC_RES_REPORT_SYMBOL: &[u8] = b"ssbusync_pop_dynamic_res_report\0";
 pub const SSBUSYNC_CLEAR_ALL_DYNAMIC_RES_REPORT_SYMBOL: &[u8] =
     b"ssbusync_clear_all_dynamic_res_report\0";
-pub const SSBUSYNC_SET_OVERCLOCK_PROFILE_SYMBOL: &[u8] = b"ssbusync_set_overclock_profile\0";
-pub const SSBUSYNC_CURRENT_OVERCLOCK_PROFILE_SYMBOL: &[u8] =
-    b"ssbusync_current_overclock_profile\0";
-pub const SSBUSYNC_OVERCLOCK_USES_SAFE_PROFILES_SYMBOL: &[u8] =
-    b"ssbusync_overclock_uses_safe_profiles\0";
-pub const SSBUSYNC_GET_NSTUFF_STATUS_SYMBOL: &[u8] = b"ssbusync_get_nstuff_status\0";
+pub const SSBUSYNC_SET_OVERCLOCK_CONFIG_SYMBOL: &[u8] = b"ssbusync_set_overclock_config\0";
+pub const SSBUSYNC_GET_CURRENT_OVERCLOCK_CONFIG_SYMBOL: &[u8] =
+    b"ssbusync_get_current_overclock_config\0";
+pub const SSBUSYNC_GET_OVERCLOCK_STATUS_SYMBOL: &[u8] = b"ssbusync_get_overclock_status\0";
+pub const SSBUSYNC_CLEAR_OVERCLOCK_PROFILE_SYMBOL: &[u8] = b"ssbusync_clear_overclock_profile\0";
 pub const SSBUSYNC_SET_FPS_BOOST_CHANGED_CALLBACK_SYMBOL: &[u8] =
     b"ssbusync_set_fps_boost_changed_callback\0";
 pub const SSBUSYNC_SET_VSYNC_CHANGED_CALLBACK_SYMBOL: &[u8] =
@@ -98,20 +99,21 @@ static SSBUSYNC_GET_BUFFER_MODE_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_SET_INDEX_MODE_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_GET_INDEX_MODE_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_INSTALL_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_SET_DYNAMIC_RESOLUTION_ENABLED_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_SET_DYNAMIC_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_GET_DYNAMIC_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_GET_DYNAMIC_RESOLUTION_ENABLED_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_SET_DEFAULT_GAME_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_SET_DEFAULT_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_GET_DEFAULT_RESOLUTION_LEVEL_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_GET_CURRENT_GAME_RESOLUTION_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_GET_APPARENT_GAME_RESOLUTION_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_PUSH_DYNAMIC_RES_REPORT_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_POP_DYNAMIC_RES_REPORT_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_CLEAR_ALL_DYNAMIC_RES_REPORT_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_SET_OVERCLOCK_PROFILE_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_CURRENT_OVERCLOCK_PROFILE_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_OVERCLOCK_USES_SAFE_PROFILES_CACHE: AtomicUsize = AtomicUsize::new(0);
-static SSBUSYNC_GET_NSTUFF_STATUS_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_SET_OVERCLOCK_CONFIG_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_GET_CURRENT_OVERCLOCK_CONFIG_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_GET_OVERCLOCK_STATUS_CACHE: AtomicUsize = AtomicUsize::new(0);
+static SSBUSYNC_CLEAR_OVERCLOCK_PROFILE_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_SET_FPS_BOOST_CHANGED_CALLBACK_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_SET_VSYNC_CHANGED_CALLBACK_CACHE: AtomicUsize = AtomicUsize::new(0);
 static SSBUSYNC_SET_RENDER_OPTS_CHANGED_CALLBACK_CACHE: AtomicUsize = AtomicUsize::new(0);
@@ -322,12 +324,52 @@ impl IndexMode {
     }
 }
 
+/// Guest-side overclock profile. ssbusync itself only accepts raw clock triples
+/// (see [`OverclockConfig`]); the named presets are a convenience mapping kept
+/// here, and `Custom` carries an arbitrary clock triple.
+///
+/// `#[repr(u32)]` gives this data-carrying enum a defined layout (tag followed
+/// by the payload) so it stays FFI-safe for the profile-changed callback.
 #[repr(u32)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum OverclockProfile {
     PerformanceSingles = 1,
     PerformanceFfa = 2,
     Rest = 3,
+    Custom(OverclockConfig) = 4,
+}
+
+/// Clock triple in MHz, matching ssbusync's `OverclockConfig` /
+/// `SsbuSyncOverclockConfig`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OverclockConfig {
+    pub cpu_hz: u32,
+    pub gpu_hz: u32,
+    pub mem_hz: u32,
+}
+
+impl OverclockConfig {
+    pub const fn new(cpu_hz: u32, gpu_hz: u32, mem_hz: u32) -> Self {
+        Self {
+            cpu_hz,
+            gpu_hz,
+            mem_hz,
+        }
+    }
+}
+
+impl Default for OverclockConfig {
+    /// Matches ssbusync's `OverclockConfig::default()`.
+    fn default() -> Self {
+        Self::new(1224, 844, 1728)
+    }
+}
+
+impl From<OverclockProfile> for OverclockConfig {
+    fn from(profile: OverclockProfile) -> Self {
+        profile.config()
+    }
 }
 
 #[repr(u8)]
@@ -375,28 +417,27 @@ pub struct Resolution {
 
 #[repr(C)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct NsTuffStatus {
+pub struct OverclockStatus {
     pub api_version: u32,
-    pub enabled: u8,
-    pub has_runtime_plan: u8,
-    pub require_managed_title: u8,
+    pub active: u8,
+    pub oc_override_applied: u8,
     pub title_match: u8,
-    pub undervolt_enabled: u8,
-    pub undervolt_active: u8,
-    pub undervolt_cpu_mode: u8,
-    pub _reserved0: u8,
-    pub profile: u32,
-    pub poll_interval_ms: u32,
-    pub applied_cpu_hz: u32,
-    pub applied_gpu_hz: u32,
-    pub applied_mem_hz: u32,
-    pub undervolt_cpu_vmin_mv: u32,
-    pub undervolt_cpu_limit_mv: u32,
-    pub undervolt_gpu_mv: u32,
+    pub hoc_running: u8,
+    pub managed_title_id: u64,
+    pub foreground_title_id: u64,
+    pub last_result: u32,
+    pub requested_cpu_hz: u32,
+    pub requested_gpu_hz: u32,
+    pub requested_mem_hz: u32,
 }
 
 impl OverclockProfile {
-    /// Return `OverclockProfile` from int.
+    /// Named presets, in tag order.
+    pub const PRESETS: [OverclockProfile; 3] =
+        [Self::PerformanceSingles, Self::PerformanceFfa, Self::Rest];
+
+    /// Return a named preset from its tag. `Custom` cannot be produced this
+    /// way since it carries a payload.
     ///
     /// `0` is treated as `PerformanceSingles`
     ///
@@ -408,6 +449,7 @@ impl OverclockProfile {
     ///     OverclockProfile::from_u32(2),
     ///     Some(OverclockProfile::PerformanceFfa)
     /// );
+    /// assert_eq!(OverclockProfile::from_u32(4), None);
     /// assert_eq!(OverclockProfile::from_u32(5), None);
     /// ```
     pub fn from_u32(value: u32) -> Option<Self> {
@@ -417,6 +459,54 @@ impl OverclockProfile {
             3 => Some(Self::Rest),
             _ => None,
         }
+    }
+
+    /// Returns the enum tag (`1..=4`).
+    pub const fn tag(self) -> u32 {
+        match self {
+            Self::PerformanceSingles => 1,
+            Self::PerformanceFfa => 2,
+            Self::Rest => 3,
+            Self::Custom(_) => 4,
+        }
+    }
+
+    /// Returns the clock triple (MHz) this profile maps to.
+    pub const fn config(self) -> OverclockConfig {
+        match self {
+            Self::PerformanceSingles => OverclockConfig::new(1683, 921, 1600),
+            Self::PerformanceFfa => OverclockConfig::new(1785, 921, 1600),
+            Self::Rest => OverclockConfig::new(816, 691, 1600),
+            Self::Custom(config) => config,
+        }
+    }
+
+    /// Returns the named preset whose clocks exactly match `config`, if any.
+    pub fn preset_from_config(config: OverclockConfig) -> Option<Self> {
+        Self::PRESETS
+            .into_iter()
+            .find(|profile| profile.config() == config)
+    }
+
+    /// Maps `config` onto a named preset when the clocks match exactly,
+    /// otherwise wraps it as `Custom`.
+    ///
+    /// # Example
+    /// ```rust
+    /// use ultelier::sync_guest::{OverclockConfig, OverclockProfile};
+    ///
+    /// assert_eq!(
+    ///     OverclockProfile::from_config(OverclockConfig::new(816, 691, 1600)),
+    ///     OverclockProfile::Rest
+    /// );
+    /// let custom = OverclockConfig::new(1020, 768, 1600);
+    /// assert_eq!(
+    ///     OverclockProfile::from_config(custom),
+    ///     OverclockProfile::Custom(custom)
+    /// );
+    /// ```
+    pub fn from_config(config: OverclockConfig) -> Self {
+        Self::preset_from_config(config).unwrap_or(Self::Custom(config))
     }
 }
 
@@ -467,6 +557,18 @@ fn call_u32_u32(symbol: &'static [u8], value: u32, cache: &AtomicUsize) -> Optio
     Some(func(value))
 }
 
+fn call_i32(symbol: &'static [u8], cache: &AtomicUsize) -> Option<i32> {
+    let addr = lookup_symbol_addr(symbol, cache)?;
+    let func: extern "C" fn() -> i32 = unsafe { core::mem::transmute(addr) };
+    Some(func())
+}
+
+fn call_i32_u32(symbol: &'static [u8], value: i32, cache: &AtomicUsize) -> Option<u32> {
+    let addr = lookup_symbol_addr(symbol, cache)?;
+    let func: extern "C" fn(i32) -> u32 = unsafe { core::mem::transmute(addr) };
+    Some(func(value))
+}
+
 fn call_u32_u32_u32(
     symbol: &'static [u8],
     first: u32,
@@ -476,6 +578,18 @@ fn call_u32_u32_u32(
     let addr = lookup_symbol_addr(symbol, cache)?;
     let func: extern "C" fn(u32, u32) -> u32 = unsafe { core::mem::transmute(addr) };
     Some(func(first, second))
+}
+
+fn call_u32x3_u32(
+    symbol: &'static [u8],
+    first: u32,
+    second: u32,
+    third: u32,
+    cache: &AtomicUsize,
+) -> Option<u32> {
+    let addr = lookup_symbol_addr(symbol, cache)?;
+    let func: extern "C" fn(u32, u32, u32) -> u32 = unsafe { core::mem::transmute(addr) };
+    Some(func(first, second, third))
 }
 
 fn call_struct<T: Copy>(symbol: &'static [u8], value: T, cache: &AtomicUsize) -> Option<()> {
@@ -568,14 +682,35 @@ pub fn install(config: SsbuSyncConfig) -> Option<()> {
     call_struct(SSBUSYNC_INSTALL_SYMBOL, config, &SSBUSYNC_INSTALL_CACHE)
 }
 
-/// Enables or disables dynamic resolution in the remote runtime.
-pub fn set_dynamic_resolution_enabled(enabled: bool) -> Option<bool> {
-    call_u32_u32(
-        SSBUSYNC_SET_DYNAMIC_RESOLUTION_ENABLED_SYMBOL,
-        u32::from(enabled),
-        &SSBUSYNC_SET_DYNAMIC_RESOLUTION_ENABLED_CACHE,
+/// Sets the dynamic resolution level in the remote runtime.
+///
+/// `Some(level)` enables dynamic resolution: while at least one report pushed via
+/// [`push_dynamic_res_report`] is outstanding, the runtime renders at `level` instead of the
+/// default level. `None` disables dynamic resolution and drops all outstanding reports.
+///
+/// Returns `None` if ssbusync is not present, otherwise whether the call succeeded.
+pub fn set_dynamic_resolution_level(level: Option<ResolutionLevel>) -> Option<bool> {
+    call_i32_u32(
+        SSBUSYNC_SET_DYNAMIC_RESOLUTION_LEVEL_SYMBOL,
+        level.map_or(-1, |level| level as i32),
+        &SSBUSYNC_SET_DYNAMIC_RESOLUTION_LEVEL_CACHE,
     )
     .map(|value| value != 0)
+}
+
+/// Reads the configured dynamic resolution level in the remote runtime.
+///
+/// Returns `None` if ssbusync is not present, `Some(None)` if dynamic resolution is disabled.
+pub fn dynamic_resolution_level() -> Option<Option<ResolutionLevel>> {
+    call_i32(
+        SSBUSYNC_GET_DYNAMIC_RESOLUTION_LEVEL_SYMBOL,
+        &SSBUSYNC_GET_DYNAMIC_RESOLUTION_LEVEL_CACHE,
+    )
+    .map(|value| {
+        u32::try_from(value)
+            .ok()
+            .and_then(ResolutionLevel::from_u32)
+    })
 }
 
 /// Reads whether dynamic resolution is enabled in the remote runtime.
@@ -588,22 +723,22 @@ pub fn dynamic_resolution_enabled() -> Option<bool> {
 }
 
 /// Sets the default game resolution level used by the remote runtime.
-pub fn set_default_game_resolution_level(level: ResolutionLevel) -> Option<bool> {
+pub fn set_default_resolution_level(level: ResolutionLevel) -> Option<bool> {
     call_u32_u32(
-        SSBUSYNC_SET_DEFAULT_GAME_RESOLUTION_LEVEL_SYMBOL,
+        SSBUSYNC_SET_DEFAULT_RESOLUTION_LEVEL_SYMBOL,
         level as u32,
-        &SSBUSYNC_SET_DEFAULT_GAME_RESOLUTION_LEVEL_CACHE,
+        &SSBUSYNC_SET_DEFAULT_RESOLUTION_LEVEL_CACHE,
     )
     .map(|value| value != 0)
 }
 
 /// Reads the default game resolution level in the remote runtime.
-pub fn default_game_resolution_level() -> Option<Option<ResolutionLevel>> {
+pub fn default_resolution_level() -> Option<ResolutionLevel> {
     call_u32(
-        SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_LEVEL_SYMBOL,
-        &SSBUSYNC_GET_DEFAULT_GAME_RESOLUTION_LEVEL_CACHE,
+        SSBUSYNC_GET_DEFAULT_RESOLUTION_LEVEL_SYMBOL,
+        &SSBUSYNC_GET_DEFAULT_RESOLUTION_LEVEL_CACHE,
     )
-    .map(ResolutionLevel::from_u32)
+    .and_then(ResolutionLevel::from_u32)
 }
 
 /// Reads the default game resolution in the remote runtime.
@@ -630,27 +765,37 @@ pub fn apparent_game_resolution() -> Option<Resolution> {
     )
 }
 
-/// Pushes a dynamic-resolution report level into the remote runtime.
-pub fn push_dynamic_res_report(level: ResolutionLevel) -> Option<bool> {
-    call_u32_u32(
+/// Pushes a dynamic-resolution report into the remote runtime.
+///
+/// The configured dynamic level (see [`set_dynamic_resolution_level`]) is applied while at
+/// least one report is outstanding. Every push must be balanced by a
+/// [`pop_dynamic_res_report`].
+///
+/// Returns `None` if ssbusync is not present, `Some(false)` if dynamic resolution is disabled.
+pub fn push_dynamic_res_report() -> Option<bool> {
+    call_u32(
         SSBUSYNC_PUSH_DYNAMIC_RES_REPORT_SYMBOL,
-        level as u32,
         &SSBUSYNC_PUSH_DYNAMIC_RES_REPORT_CACHE,
     )
     .map(|value| value != 0)
 }
 
-/// Removes one dynamic-resolution report level from the remote runtime.
-pub fn pop_dynamic_res_report(level: ResolutionLevel) -> Option<bool> {
-    call_u32_u32(
+/// Releases one dynamic-resolution report from the remote runtime.
+///
+/// Returns `None` if ssbusync is not present, `Some(false)` if dynamic resolution is disabled
+/// or there was no outstanding report to release.
+pub fn pop_dynamic_res_report() -> Option<bool> {
+    call_u32(
         SSBUSYNC_POP_DYNAMIC_RES_REPORT_SYMBOL,
-        level as u32,
         &SSBUSYNC_POP_DYNAMIC_RES_REPORT_CACHE,
     )
     .map(|value| value != 0)
 }
 
-/// Clears all dynamic-resolution reports from the remote runtime.
+/// Drops all outstanding dynamic-resolution reports from the remote runtime, reverting to the
+/// default level. The configured dynamic level stays enabled.
+///
+/// Returns `None` if ssbusync is not present, `Some(false)` if dynamic resolution is disabled.
 pub fn clear_all_dynamic_res_report() -> Option<bool> {
     call_u32(
         SSBUSYNC_CLEAR_ALL_DYNAMIC_RES_REPORT_SYMBOL,
@@ -965,12 +1110,12 @@ pub fn set_buffer_mode(mode: BufferMode) -> Option<bool> {
 }
 
 /// Reads the current remote buffer mode.
-pub fn buffer_mode() -> Option<Option<BufferMode>> {
+pub fn buffer_mode() -> Option<BufferMode> {
     call_u32(
         SSBUSYNC_GET_BUFFER_MODE_SYMBOL,
         &SSBUSYNC_GET_BUFFER_MODE_CACHE,
     )
-    .map(BufferMode::from_u32)
+    .and_then(BufferMode::from_u32)
 }
 
 /// Overrides the frame-index policy used by ssbusync.
@@ -996,15 +1141,39 @@ pub fn set_index_mode(mode: IndexMode) -> Option<bool> {
 }
 
 /// Reads the current remote index mode.
-pub fn index_mode() -> Option<Option<IndexMode>> {
+pub fn index_mode() -> Option<IndexMode> {
     call_u32(
         SSBUSYNC_GET_INDEX_MODE_SYMBOL,
         &SSBUSYNC_GET_INDEX_MODE_CACHE,
     )
-    .map(IndexMode::from_u32)
+    .and_then(IndexMode::from_u32)
 }
 
-/// Requests a specific remote overclock profile.
+/// Requests a specific clock triple (MHz) from the remote runtime.
+///
+/// Returns `None` when ssbusync is unavailable, otherwise whether the bridge
+/// accepted the request.
+///
+/// # Example
+/// ```ignore
+/// use ultelier::sync_guest::OverclockConfig;
+///
+/// let applied = ultelier::sync_guest::set_overclock_config(OverclockConfig::new(1683, 921, 1600));
+/// ```
+pub fn set_overclock_config(config: OverclockConfig) -> Option<bool> {
+    call_u32x3_u32(
+        SSBUSYNC_SET_OVERCLOCK_CONFIG_SYMBOL,
+        config.cpu_hz,
+        config.gpu_hz,
+        config.mem_hz,
+        &SSBUSYNC_SET_OVERCLOCK_CONFIG_CACHE,
+    )
+    .map(|value| value != 0)
+}
+
+/// Requests the clocks mapped to a guest-side overclock preset.
+///
+/// Equivalent to `set_overclock_config(profile.config())`.
 ///
 /// # Example
 /// ```ignore
@@ -1013,69 +1182,60 @@ pub fn index_mode() -> Option<Option<IndexMode>> {
 /// let applied = ultelier::sync_guest::set_overclock_profile(OverclockProfile::PerformanceSingles);
 /// ```
 pub fn set_overclock_profile(profile: OverclockProfile) -> Option<bool> {
-    call_u32_u32(
-        SSBUSYNC_SET_OVERCLOCK_PROFILE_SYMBOL,
-        profile as u32,
-        &SSBUSYNC_SET_OVERCLOCK_PROFILE_CACHE,
+    set_overclock_config(profile.config())
+}
+
+/// Reads the clock triple (MHz) currently requested at the overclock daemon.
+///
+/// Returns `None` when ssbusync is unavailable or no override is active.
+///
+/// # Example
+/// ```ignore
+/// if let Some(config) = ultelier::sync_guest::current_overclock_config() {
+///     skyline::println!("cpu={} gpu={} mem={}", config.cpu_hz, config.gpu_hz, config.mem_hz);
+/// }
+/// ```
+pub fn current_overclock_config() -> Option<OverclockConfig> {
+    call_fill_struct(
+        SSBUSYNC_GET_CURRENT_OVERCLOCK_CONFIG_SYMBOL,
+        &SSBUSYNC_GET_CURRENT_OVERCLOCK_CONFIG_CACHE,
+    )
+}
+
+/// Reads the current remote clocks and maps them onto a guest-side profile
+/// (a named preset when the clocks match one, otherwise `Custom`).
+///
+/// Returns `None` when ssbusync is unavailable or no override is active.
+pub fn current_overclock_profile() -> Option<OverclockProfile> {
+    current_overclock_config().map(OverclockProfile::from_config)
+}
+
+/// Requests that the remote runtime clear any active overclock override.
+pub fn clear_overclock_profile() -> Option<bool> {
+    call_u32(
+        SSBUSYNC_CLEAR_OVERCLOCK_PROFILE_SYMBOL,
+        &SSBUSYNC_CLEAR_OVERCLOCK_PROFILE_CACHE,
     )
     .map(|value| value != 0)
 }
 
-/// Reads the currently selected overclock profile from the remote runtime.
-///
-/// The outer `Option` is `None` when the remote symbol is unavailable. The
-/// inner `Option` is `None` when the remote reported an unknown profile value.
+/// Fetches the current overclock status block from the remote runtime.
 ///
 /// # Example
 /// ```ignore
-/// match ultelier::sync_guest::current_overclock_profile() {
-///     Some(Some(profile)) => skyline::println!("active profile: {:?}", profile),
-///     Some(None) => skyline::println!("active profile is unknown"),
-///     None => skyline::println!("ssbusync is unavailable"),
-/// }
-/// ```
-pub fn current_overclock_profile() -> Option<Option<OverclockProfile>> {
-    call_u32(
-        SSBUSYNC_CURRENT_OVERCLOCK_PROFILE_SYMBOL,
-        &SSBUSYNC_CURRENT_OVERCLOCK_PROFILE_CACHE,
-    )
-    .map(|value| OverclockProfile::from_u32(value))
-}
-
-/// Returns whether the remote runtime is currently constrained to safe
-/// overclock profiles.
-///
-/// # Example
-/// ```ignore
-/// if ultelier::sync_guest::overclock_uses_safe_profiles() == Some(true) {
-///     skyline::println!("safe overclock profiles are enforced");
-/// }
-/// ```
-pub fn overclock_uses_safe_profiles() -> Option<bool> {
-    call_u32(
-        SSBUSYNC_OVERCLOCK_USES_SAFE_PROFILES_SYMBOL,
-        &SSBUSYNC_OVERCLOCK_USES_SAFE_PROFILES_CACHE,
-    )
-    .map(|value| value != 0)
-}
-
-/// Fetches the current NsTuff status block from the remote runtime.
-///
-/// # Example
-/// ```ignore
-/// if let Some(status) = ultelier::sync_guest::current_nstuff_status() {
+/// if let Some(status) = ultelier::sync_guest::current_overclock_status() {
 ///     skyline::println!(
-///         "nstuff cpu={} gpu={} mem={}",
-///         status.applied_cpu_hz,
-///         status.applied_gpu_hz,
-///         status.applied_mem_hz
+///         "overclock cpu={} gpu={} mem={}",
+///         status.requested_cpu_hz,
+///         status.requested_gpu_hz,
+///         status.requested_mem_hz
 ///     );
 /// }
 /// ```
-pub fn current_nstuff_status() -> Option<NsTuffStatus> {
+pub fn current_overclock_status() -> Option<OverclockStatus> {
     call_fill_struct(
-        SSBUSYNC_GET_NSTUFF_STATUS_SYMBOL,
-        &SSBUSYNC_GET_NSTUFF_STATUS_CACHE,
+        SSBUSYNC_GET_OVERCLOCK_STATUS_SYMBOL,
+        &SSBUSYNC_GET_OVERCLOCK_STATUS_CACHE,
     )
 }
 

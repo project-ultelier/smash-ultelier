@@ -6,7 +6,9 @@ use std::sync::{Mutex, Once, OnceLock};
 use imgui_api::bindings::*;
 use nsuite::ninput;
 
-use crate::sync_guest::{self, profile, BufferMode, EnvironmentFlags, IndexMode, OverclockProfile};
+use crate::sync_guest::{
+    self, BufferMode, EnvironmentFlags, IndexMode, OverclockConfig, OverclockProfile,
+};
 
 const MAX_LOG_LINES: usize = 256;
 const COMMAND_BUFFER_LEN: usize = 256;
@@ -50,11 +52,10 @@ static CONSOLE_STATE: OnceLock<Mutex<ConsoleState>> = OnceLock::new();
 struct RemoteSnapshot {
     remote_present: bool,
     runtime_status: Option<bool>,
-    nstuff_status: Option<sync_guest::NsTuffStatus>,
-    overclock_safe_profiles: Option<bool>,
+    overclock_status: Option<sync_guest::OverclockStatus>,
     env_flags: Option<EnvironmentFlags>,
+    overclock_config: Option<OverclockConfig>,
     overclock_profile: Option<OverclockProfile>,
-    docked_profile: Option<profile::DockedProfile>,
     vsync_enabled: Option<bool>,
     render_opts_enabled: Option<bool>,
     pacer_enabled: Option<bool>,
@@ -213,24 +214,28 @@ unsafe fn render_runtime_section(state: &ConsoleState) {
         option_bool(state.snapshot.runtime_status)
     ));
     text_line(&format!(
-        "overclock preset: {} | active profile: {} | docked slot: {}",
-        option_overclock_preset(state.snapshot.overclock_safe_profiles),
+        "overclock config (MHz): {} | preset: {}",
+        option_overclock_config(state.snapshot.overclock_config),
         option_overclock_profile(state.snapshot.overclock_profile),
-        option_docked_profile(state.snapshot.docked_profile)
     ));
     text_line(&format!(
-        "nx-over: {} | title_match={} | poll={}ms | power profile={}",
-        option_nstuff_enabled(state.snapshot.nstuff_status),
-        option_nstuff_title_match(state.snapshot.nstuff_status),
-        option_nstuff_poll_interval(state.snapshot.nstuff_status),
-        option_nstuff_profile(state.snapshot.nstuff_status)
+        "oc service: {} | oc_override_applied={} | title_match={} | hoc_running={}",
+        option_overclock_active(state.snapshot.overclock_status),
+        option_overclock_override_applied(state.snapshot.overclock_status),
+        option_overclock_title_match(state.snapshot.overclock_status),
+        option_overclock_hoc_running(state.snapshot.overclock_status),
     ));
     text_line(&format!(
-        "undervolt: {} | state: {} | cpu mode: {} | gpu mv: {}",
-        option_uv_enabled(state.snapshot.nstuff_status),
-        option_uv_state(state.snapshot.nstuff_status),
-        option_uv_cpu_mode(state.snapshot.nstuff_status),
-        option_uv_gpu_mv(state.snapshot.nstuff_status)
+        "managed_title={} | foreground_title={} | last_result={}",
+        option_overclock_managed_title(state.snapshot.overclock_status),
+        option_overclock_foreground_title(state.snapshot.overclock_status),
+        option_overclock_last_result(state.snapshot.overclock_status),
+    ));
+    text_line(&format!(
+        "requested clocks (Hz): cpu={} gpu={} mem={}",
+        option_overclock_requested_cpu(state.snapshot.overclock_status),
+        option_overclock_requested_gpu(state.snapshot.overclock_status),
+        option_overclock_requested_mem(state.snapshot.overclock_status),
     ));
     text_line(&format!(
         "callbacks registered: {}",
@@ -669,24 +674,21 @@ fn refresh_snapshot(verbose: bool) {
     maybe_register_callbacks(false);
     let remote_present = sync_guest::remote_present();
     let runtime_status = sync_guest::initialized();
-    let nstuff_status = sync_guest::current_nstuff_status();
-    let overclock_safe_profiles = sync_guest::overclock_uses_safe_profiles();
+    let overclock_status = sync_guest::current_overclock_status();
     let env_flags = sync_guest::env_flags();
-    let overclock_profile = sync_guest::current_overclock_profile().flatten();
+    let overclock_config = sync_guest::current_overclock_config();
+    let overclock_profile = overclock_config.map(OverclockProfile::from_config);
 
-    let docked_profile =
-        overclock_profile.and_then(|profile| profile::docked_profile_map().state_for(profile));
-    let index_mode = sync_guest::index_mode().flatten();
+    let index_mode = sync_guest::index_mode();
     let render_opts_enabled = sync_guest::render_opts_enabled();
 
     let snapshot = RemoteSnapshot {
         remote_present,
         runtime_status,
-        nstuff_status,
-        overclock_safe_profiles,
+        overclock_status,
         env_flags,
+        overclock_config,
         overclock_profile,
-        docked_profile,
         vsync_enabled: env_flags.map(|flags| flags.contains(EnvironmentFlags::VSYNC_ENABLED)),
         render_opts_enabled,
         pacer_enabled: env_flags.map(|flags| flags.contains(EnvironmentFlags::PACER_ENABLED)),
@@ -711,16 +713,12 @@ fn refresh_snapshot(verbose: bool) {
         }
         if verbose {
             state.push_log(format!(
-                "snapshot: remote={} runtime={} profile={} uv={} gpu_mv={} vsync={} render_opts={} pacer={} buffer={} index={}",
+                "snapshot: remote={} runtime={} profile={} oc_active={} oc_result={} vsync={} render_opts={} pacer={} buffer={} index={}",
                 on_off(snapshot.remote_present),
                 option_bool(snapshot.runtime_status),
-                format!(
-                    "{}:{}",
-                    option_overclock_preset(snapshot.overclock_safe_profiles),
-                    option_overclock_profile(snapshot.overclock_profile)
-                ),
-                option_uv_state(snapshot.nstuff_status),
-                option_uv_gpu_mv(snapshot.nstuff_status),
+                option_overclock_profile(snapshot.overclock_profile),
+                option_overclock_active(snapshot.overclock_status),
+                option_overclock_last_result(snapshot.overclock_status),
                 option_bool(snapshot.vsync_enabled),
                 option_bool(snapshot.render_opts_enabled),
                 option_bool(snapshot.pacer_enabled),
@@ -837,19 +835,18 @@ fn option_index_mode(value: Option<IndexMode>) -> &'static str {
 }
 
 fn option_overclock_profile(value: Option<OverclockProfile>) -> &'static str {
-    value.map(overclock_profile_name).unwrap_or("unknown")
+    value.map(overclock_profile_name).unwrap_or("none")
 }
 
-fn option_overclock_preset(value: Option<bool>) -> &'static str {
-    match value {
-        Some(true) => "safe",
-        Some(false) => "default",
-        None => "unknown",
-    }
-}
-
-fn option_docked_profile(value: Option<profile::DockedProfile>) -> &'static str {
-    value.map(docked_profile_name).unwrap_or("unknown")
+fn option_overclock_config(value: Option<OverclockConfig>) -> String {
+    value
+        .map(|config| {
+            format!(
+                "cpu={} gpu={} mem={}",
+                config.cpu_hz, config.gpu_hz, config.mem_hz
+            )
+        })
+        .unwrap_or_else(|| "none".to_string())
 }
 
 fn option_flag(value: Option<EnvironmentFlags>, mask: u32) -> &'static str {
@@ -868,62 +865,67 @@ fn option_index_mode_field(value: Option<EnvironmentFlags>) -> &'static str {
     }
 }
 
-fn option_nstuff_enabled(value: Option<sync_guest::NsTuffStatus>) -> &'static str {
+fn option_overclock_active(value: Option<sync_guest::OverclockStatus>) -> &'static str {
     match value {
-        Some(status) => on_off(status.enabled != 0),
+        Some(status) => on_off(status.active != 0),
         None => "unavailable",
     }
 }
 
-fn option_nstuff_title_match(value: Option<sync_guest::NsTuffStatus>) -> &'static str {
+fn option_overclock_override_applied(value: Option<sync_guest::OverclockStatus>) -> &'static str {
+    match value {
+        Some(status) => on_off(status.oc_override_applied != 0),
+        None => "unknown",
+    }
+}
+
+fn option_overclock_title_match(value: Option<sync_guest::OverclockStatus>) -> &'static str {
     match value {
         Some(status) => on_off(status.title_match != 0),
         None => "unknown",
     }
 }
 
-fn option_nstuff_poll_interval(value: Option<sync_guest::NsTuffStatus>) -> String {
+fn option_overclock_hoc_running(value: Option<sync_guest::OverclockStatus>) -> &'static str {
+    match value {
+        Some(status) => on_off(status.hoc_running != 0),
+        None => "unavailable",
+    }
+}
+
+fn option_overclock_managed_title(value: Option<sync_guest::OverclockStatus>) -> String {
     value
-        .map(|status| status.poll_interval_ms.to_string())
+        .map(|status| format!("0x{:016X}", status.managed_title_id))
         .unwrap_or_else(|| "unavailable".to_string())
 }
 
-fn option_nstuff_profile(value: Option<sync_guest::NsTuffStatus>) -> &'static str {
-    match value.map(|status| status.profile) {
-        Some(0) => "handheld",
-        Some(1) => "charging-usb",
-        Some(2) => "charging-official",
-        Some(3) => "docked",
-        Some(_) => "unknown",
-        None => "unavailable",
-    }
-}
-
-fn option_uv_enabled(value: Option<sync_guest::NsTuffStatus>) -> &'static str {
-    match value {
-        Some(status) => on_off(status.undervolt_enabled != 0),
-        None => "unavailable",
-    }
-}
-
-fn option_uv_state(value: Option<sync_guest::NsTuffStatus>) -> &'static str {
-    match value {
-        Some(status) if status.undervolt_enabled == 0 => "disabled",
-        Some(status) if status.undervolt_active != 0 => "active",
-        Some(_) => "restored",
-        None => "unavailable",
-    }
-}
-
-fn option_uv_cpu_mode(value: Option<sync_guest::NsTuffStatus>) -> String {
+fn option_overclock_foreground_title(value: Option<sync_guest::OverclockStatus>) -> String {
     value
-        .map(|status| status.undervolt_cpu_mode.to_string())
+        .map(|status| format!("0x{:016X}", status.foreground_title_id))
         .unwrap_or_else(|| "unavailable".to_string())
 }
 
-fn option_uv_gpu_mv(value: Option<sync_guest::NsTuffStatus>) -> String {
+fn option_overclock_last_result(value: Option<sync_guest::OverclockStatus>) -> String {
     value
-        .map(|status| status.undervolt_gpu_mv.to_string())
+        .map(|status| format!("0x{:08X}", status.last_result))
+        .unwrap_or_else(|| "unavailable".to_string())
+}
+
+fn option_overclock_requested_cpu(value: Option<sync_guest::OverclockStatus>) -> String {
+    value
+        .map(|status| status.requested_cpu_hz.to_string())
+        .unwrap_or_else(|| "unavailable".to_string())
+}
+
+fn option_overclock_requested_gpu(value: Option<sync_guest::OverclockStatus>) -> String {
+    value
+        .map(|status| status.requested_gpu_hz.to_string())
+        .unwrap_or_else(|| "unavailable".to_string())
+}
+
+fn option_overclock_requested_mem(value: Option<sync_guest::OverclockStatus>) -> String {
+    value
+        .map(|status| status.requested_mem_hz.to_string())
         .unwrap_or_else(|| "unavailable".to_string())
 }
 
@@ -953,13 +955,6 @@ fn overclock_profile_name(mode: OverclockProfile) -> &'static str {
         OverclockProfile::PerformanceSingles => "singles",
         OverclockProfile::PerformanceFfa => "ffa",
         OverclockProfile::Rest => "rest",
-    }
-}
-
-fn docked_profile_name(mode: profile::DockedProfile) -> &'static str {
-    match mode {
-        profile::DockedProfile::Rest => "rest",
-        profile::DockedProfile::Singles => "singles",
-        profile::DockedProfile::Ffa => "ffa",
+        OverclockProfile::Custom(_) => "custom",
     }
 }

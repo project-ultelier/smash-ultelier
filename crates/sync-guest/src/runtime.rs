@@ -1,4 +1,5 @@
-use crate::profile::{self, DockedProfile};
+use crate::profile;
+use crate::OverclockProfile;
 use skyline::hooks::InlineCtx;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
@@ -38,23 +39,23 @@ fn observed_player_count() -> u32 {
 }
 
 #[inline]
-fn classify_active_match() -> DockedProfile {
+fn classify_active_match() -> OverclockProfile {
     if unsafe { is_training_mode() } {
-        return DockedProfile::Singles;
+        return OverclockProfile::PerformanceSingles;
     }
 
     if observed_player_count() >= 4 {
-        DockedProfile::Ffa
+        OverclockProfile::PerformanceFfa
     } else {
-        DockedProfile::Singles
+        OverclockProfile::PerformanceSingles
     }
 }
 
-/// Returns the docked-profile state implied by the currently observed game
-/// runtime.
+/// Returns the overclock profile implied by the currently observed game runtime.
 ///
-/// Outside a match this returns `DockedProfile::Rest`. During a match it
-/// classifies training and 1v1 as `Singles`, and 4+ players as `Ffa`.
+/// Outside a match this returns `OverclockProfile::Rest`. During a match it
+/// classifies training and 1v1 as `PerformanceSingles`, and 4+ players as
+/// `PerformanceFfa`.
 ///
 /// # Example
 /// ```ignore
@@ -63,9 +64,9 @@ fn classify_active_match() -> DockedProfile {
 /// let state = runtime::current_runtime_profile();
 /// skyline::println!("runtime state = {:?}", state);
 /// ```
-pub fn current_runtime_profile() -> DockedProfile {
+pub fn current_runtime_profile() -> OverclockProfile {
     if !IN_MATCH.load(Ordering::Acquire) {
-        DockedProfile::Rest
+        OverclockProfile::Rest
     } else {
         classify_active_match()
     }
@@ -73,7 +74,7 @@ pub fn current_runtime_profile() -> DockedProfile {
 
 fn apply_runtime_profile() {
     let desired = current_runtime_profile();
-    let _ = profile::apply_docked_profile(desired);
+    let _ = profile::apply_profile(desired);
 }
 
 #[inline]
@@ -87,7 +88,7 @@ unsafe fn css_player_count_changed(param_1: i64, prev_num: i32, changed_by_playe
     let count = *((param_1 + CSS_CURRENT_PLAYER_COUNT_OFFSET as i64) as *const u32);
     store_css_player_count(count);
     IN_MATCH.store(false, Ordering::Release);
-    let _ = profile::apply_rest();
+    let _ = profile::apply_profile(OverclockProfile::Rest);
 }
 
 #[ultelier_macros::local_hook(offset = 0x1345558, inline)]
@@ -99,13 +100,13 @@ unsafe fn on_match_start(_: &InlineCtx) {
 #[ultelier_macros::local_hook(offset = 0x1d68b94, inline)]
 unsafe fn on_match_end(_: &InlineCtx) {
     IN_MATCH.store(false, Ordering::Release);
-    let _ = profile::apply_rest();
+    let _ = profile::apply_profile(OverclockProfile::Rest);
 }
 
 #[ultelier_macros::local_hook(offset = 0x235a650, inline)]
 unsafe fn on_main_menu(_: &InlineCtx) {
     IN_MATCH.store(false, Ordering::Release);
-    let _ = profile::apply_rest();
+    let _ = profile::apply_profile(OverclockProfile::Rest);
 }
 
 /// Installs automatic overclock profiler
@@ -120,7 +121,7 @@ pub fn install_auto_profile_switcher() {
 }
 
 /// Installs Skyline hooks that automatically map menu, singles, and FFA game
-/// states onto the configured docked-profile table.
+/// states onto overclock profiles.
 ///
 /// Call this once during plugin startup. Repeated calls are ignored.
 ///
